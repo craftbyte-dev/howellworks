@@ -1,0 +1,6 @@
+/howellworks
+/howellworks.exe
+*.test
+*.out
+/dist/
+/-
