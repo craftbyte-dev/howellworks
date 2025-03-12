@@ -241,14 +241,14 @@ func (g Game) Board() (bridge.Board, error) {
 		}
 		b.Dealer = seat
 	}
-	if t := g.find("Vulnerable"); t != nil {
+	if t := g.find("Vulnerable"); t != nil && t.Value != "" {
 		v, err := bridge.ParseVulnerability(t.Value)
 		if err != nil {
 			return bridge.Board{}, &SyntaxError{Line: t.Line, Col: 1, Msg: err.Error()}
 		}
 		b.Vulnerability = v
 	}
-	if t := g.find("Deal"); t != nil {
+	if t := g.find("Deal"); t != nil && t.Value != "" {
 		d, err := bridge.ParseDeal(t.Value)
 		if err != nil {
 			return bridge.Board{}, &SyntaxError{Line: t.Line, Col: 1, Msg: err.Error()}
