@@ -42,7 +42,19 @@ type solver struct {
 	played int
 	nodes  int
 	limit  int
+	table  map[key]bounds
 }
+
+// key identifies a position at the start of a trick. The ranks in each suit are compressed
+// to the cards still out, so that two positions differing only in which small cards have
+// gone share one entry.
+type key struct {
+	hands  [4][4]uint16
+	leader int8
+}
+
+// bounds is what is known of a position's value: lower <= NS tricks <= upper.
+type bounds struct{ lower, upper int8 }
 
 // Solve searches a position to the end of the play.
 func Solve(p Position, opt Options) (Result, error) {
@@ -62,7 +74,7 @@ func Solve(p Position, opt Options) (Result, error) {
 }
 
 func newSolver(p Position) (*solver, int, error) {
-	s := &solver{trumps: -1, leader: int(p.Leader)}
+	s := &solver{trumps: -1, leader: int(p.Leader), table: map[key]bounds{}}
 	if suit, ok := p.Strain.Suit(); ok {
 		s.trumps = int(suit)
 	}
@@ -148,6 +160,77 @@ func (s *solver) search(alpha, beta int) int {
 	if len(moves) == 0 {
 		return 0
 	}
+	if s.played == 0 {
+		return s.searchTrickStart(alpha, beta, player, maximising, moves)
+	}
+	return s.searchMoves(alpha, beta, player, maximising, moves)
+}
+
+// searchTrickStart looks a position up in the table before searching it, and records what
+// the search found: an exact value inside the window, or a bound outside it.
+func (s *solver) searchTrickStart(alpha, beta, player int, maximising bool, moves []int) int {
+	k := s.key()
+	b, ok := s.table[k]
+	if !ok {
+		b = bounds{0, int8(bitsLeft(s.hands[player]))}
+	}
+	if int(b.lower) >= beta || b.lower == b.upper {
+		return int(b.lower)
+	}
+	if int(b.upper) <= alpha {
+		return int(b.upper)
+	}
+	v := s.searchMoves(alpha, beta, player, maximising, moves)
+	switch {
+	case v <= alpha:
+		b.upper = min(b.upper, int8(v))
+	case v >= beta:
+		b.lower = max(b.lower, int8(v))
+	default:
+		b.lower, b.upper = int8(v), int8(v)
+	}
+	if s.nodes <= s.limit {
+		s.table[k] = b
+	}
+	return v
+}
+
+func bitsLeft(hand [4]uint16) int {
+	n := 0
+	for _, m := range hand {
+		for ; m != 0; m &= m - 1 {
+			n++
+		}
+	}
+	return n
+}
+
+// key compresses the ranks in each suit to the cards still held, highest first.
+func (s *solver) key() key {
+	k := key{leader: int8(s.leader)}
+	for suit := 0; suit < 4; suit++ {
+		var live uint16
+		for p := 0; p < 4; p++ {
+			live |= s.hands[p][suit]
+		}
+		next := 14
+		for r := 14; r >= 2; r-- {
+			bit := uint16(1) << r
+			if live&bit == 0 {
+				continue
+			}
+			for p := 0; p < 4; p++ {
+				if s.hands[p][suit]&bit != 0 {
+					k.hands[p][suit] |= 1 << next
+				}
+			}
+			next--
+		}
+	}
+	return k
+}
+
+func (s *solver) searchMoves(alpha, beta, player int, maximising bool, moves []int) int {
 	best := 14
 	if maximising {
 		best = -1
@@ -202,14 +285,34 @@ func (s *solver) try(player, card, alpha, beta int) int {
 }
 
 // moves lists the cards a player may play: any card on lead, otherwise one of the suit led
-// if they hold any.
+// if they hold any. Of a run of cards with no card of another hand between them only the
+// highest is tried, since playing any one of them comes to the same.
 func (s *solver) moves(player int) []int {
 	var out []int
 	add := func(suit int) {
 		m := s.hands[player][suit]
+		var others uint16
+		for p := 0; p < 4; p++ {
+			if p != player {
+				others |= s.hands[p][suit]
+			}
+		}
+		for i := 0; i < s.played; i++ {
+			if s.trick[i]/16 == suit {
+				others |= 1 << (s.trick[i] % 16)
+			}
+		}
+		inRun := false
 		for r := 14; r >= 2; r-- {
-			if m&(1<<r) != 0 {
-				out = append(out, suit*16+r)
+			bit := uint16(1) << r
+			switch {
+			case m&bit != 0:
+				if !inRun {
+					out = append(out, suit*16+r)
+				}
+				inRun = true
+			case others&bit != 0:
+				inRun = false
 			}
 		}
 	}
