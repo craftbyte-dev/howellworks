@@ -2,6 +2,7 @@ package dds_test
 
 import (
 	"errors"
+	"math/rand/v2"
 	"strings"
 	"testing"
 
@@ -119,5 +120,31 @@ func TestNodeLimit(t *testing.T) {
 	_, err := dds.Solve(p, dds.Options{MaxNodes: 3})
 	if !errors.Is(err, dds.ErrTooHard) {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestWholeDealsWithEachHandOneSuit(t *testing.T) {
+	p := position(t, "N:AKQJT98765432... .AKQJT98765432.. ..AKQJT98765432. ...AKQJT98765432", contract.NoTrump, bridge.East)
+	if r := solve(t, p); r.EW != 13 {
+		t.Errorf("East cashes thirteen hearts: %+v", r)
+	}
+	p.Leader = bridge.North
+	if r := solve(t, p); r.NS != 13 {
+		t.Errorf("North cashes thirteen spades: %+v", r)
+	}
+	p.Strain = contract.Clubs
+	if r := solve(t, p); r.NS != 0 || r.EW != 13 {
+		t.Errorf("in clubs West ruffs everything: %+v", r)
+	}
+}
+
+func TestEightCardEndingsStayCheap(t *testing.T) {
+	rng := rand.New(rand.NewPCG(8, 8))
+	for i := 0; i < 10; i++ {
+		d := ending(rng, 8)
+		_, err := dds.Solve(dds.Position{Hands: d, Strain: contract.Strains[i%5], Leader: bridge.Seat(i % 4)}, dds.Options{MaxNodes: 400_000})
+		if err != nil {
+			t.Fatalf("ending %d: %v", i, err)
+		}
 	}
 }

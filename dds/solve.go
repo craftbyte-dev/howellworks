@@ -123,24 +123,33 @@ func newSolver(p Position) (*solver, int, error) {
 	return s, lengths[0], nil
 }
 
+// run finds the exact value by a series of null window searches, each asking only whether
+// North and South can take at least so many tricks. The table keeps what each one learns,
+// so the later ones are cheap.
 func (s *solver) run(total int) (int, error) {
-	ns := s.search(-1, total+1)
-	if s.nodes > s.limit {
-		return 0, ErrTooHard
+	lower, upper := 0, total
+	guess := total / 2
+	for lower < upper {
+		target := max(guess, lower+1)
+		v := s.search(target-1, target)
+		if s.nodes > s.limit {
+			return 0, ErrTooHard
+		}
+		if v < target {
+			upper = v
+		} else {
+			lower = v
+		}
+		guess = v
 	}
-	return ns, nil
+	return lower, nil
 }
 
 // winner is the offset from the leader of the card winning a full trick.
 func (s *solver) winner() int {
 	best := 0
 	for i := 1; i < 4; i++ {
-		c, b := s.trick[i], s.trick[best]
-		if c/16 == b/16 {
-			if c > b {
-				best = i
-			}
-		} else if c/16 == s.trumps {
+		if s.beats(s.trick[i], s.trick[best]) {
 			best = i
 		}
 	}
@@ -180,6 +189,14 @@ func (s *solver) searchTrickStart(alpha, beta, player int, maximising bool, move
 	if int(b.upper) <= alpha {
 		return int(b.upper)
 	}
+	if q := s.quickTricks(player); q > 0 {
+		if maximising && q >= beta {
+			return q
+		}
+		if !maximising && bitsLeft(s.hands[player])-q <= alpha {
+			return bitsLeft(s.hands[player]) - q
+		}
+	}
 	v := s.searchMoves(alpha, beta, player, maximising, moves)
 	switch {
 	case v <= alpha:
@@ -193,6 +210,53 @@ func (s *solver) searchTrickStart(alpha, beta, player int, maximising bool, move
 		s.table[k] = b
 	}
 	return v
+}
+
+// quickTricks counts the tricks the player on lead can cash at once: in each suit, the top
+// cards they hold that nobody can beat. A side suit counts only when the opponents hold no
+// trumps, or when both have at least as many cards in it as the winners being counted.
+func (s *solver) quickTricks(player int) int {
+	lho, rho := (player+1)%4, (player+3)%4
+	oppTrumps := false
+	if s.trumps >= 0 {
+		oppTrumps = s.hands[lho][s.trumps]|s.hands[rho][s.trumps] != 0
+	}
+	n := 0
+	for suit := 0; suit < 4; suit++ {
+		mine := s.hands[player][suit]
+		if mine == 0 {
+			continue
+		}
+		var live uint16
+		for p := 0; p < 4; p++ {
+			live |= s.hands[p][suit]
+		}
+		top := 0
+		for r := 14; r >= 2; r-- {
+			bit := uint16(1) << r
+			if live&bit == 0 {
+				continue
+			}
+			if mine&bit == 0 {
+				break
+			}
+			top++
+		}
+		if suit != s.trumps && oppTrumps {
+			short := min(bitsOf(s.hands[lho][suit]), bitsOf(s.hands[rho][suit]))
+			top = min(top, short)
+		}
+		n += top
+	}
+	return min(n, bitsLeft(s.hands[player]))
+}
+
+func bitsOf(m uint16) int {
+	n := 0
+	for ; m != 0; m &= m - 1 {
+		n++
+	}
+	return n
 }
 
 func bitsLeft(hand [4]uint16) int {
@@ -320,11 +384,79 @@ func (s *solver) moves(player int) []int {
 		led := s.trick[0] / 16
 		if s.hands[player][led] != 0 {
 			add(led)
-			return out
+		} else {
+			for suit := 3; suit >= 0; suit-- {
+				add(suit)
+			}
 		}
+		return s.order(player, out)
 	}
 	for suit := 3; suit >= 0; suit-- {
 		add(suit)
 	}
+	return s.orderLeads(out)
+}
+
+// orderLeads tries the leader's sure winners first, then the rest from the lowest up, which
+// is what a declarer usually does: cash what is there, then give up the lead cheaply.
+func (s *solver) orderLeads(moves []int) []int {
+	var live [4]uint16
+	for suit := 0; suit < 4; suit++ {
+		for p := 0; p < 4; p++ {
+			live[suit] |= s.hands[p][suit]
+		}
+	}
+	tops := make([]int, 0, len(moves))
+	rest := make([]int, 0, len(moves))
+	for _, m := range moves {
+		suit, rank := m/16, m%16
+		if live[suit]>>(rank+1) == 0 {
+			tops = append(tops, m)
+		} else {
+			rest = append(rest, m)
+		}
+	}
+	out := append(moves[:0], tops...)
+	for i := len(rest) - 1; i >= 0; i-- {
+		out = append(out, rest[i])
+	}
 	return out
+}
+
+// order puts the likeliest best cards first for a player following to a trick, which makes
+// the search cut off sooner: a low card when partner is winning the trick, otherwise the
+// cheapest card that wins it, then the lowest that does not.
+func (s *solver) order(player int, moves []int) []int {
+	best := 0
+	for i := 1; i < s.played; i++ {
+		if s.beats(s.trick[i], s.trick[best]) {
+			best = i
+		}
+	}
+	partnerWinning := (s.leader+best)%4 == (player+2)%4
+	winners := make([]int, 0, len(moves))
+	losers := make([]int, 0, len(moves))
+	for _, m := range moves {
+		if !partnerWinning && s.beats(m, s.trick[best]) {
+			winners = append(winners, m)
+		} else {
+			losers = append(losers, m)
+		}
+	}
+	out := moves[:0]
+	for i := len(winners) - 1; i >= 0; i-- {
+		out = append(out, winners[i])
+	}
+	for i := len(losers) - 1; i >= 0; i-- {
+		out = append(out, losers[i])
+	}
+	return out
+}
+
+// beats reports whether card c beats card over in the current strain.
+func (s *solver) beats(c, over int) bool {
+	if c/16 == over/16 {
+		return c > over
+	}
+	return c/16 == s.trumps
 }
