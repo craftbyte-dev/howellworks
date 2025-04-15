@@ -10,7 +10,7 @@ import (
 // Scored is one result on a board with the matchpoints each side earned.
 type Scored struct {
 	travel.Result
-	NS, EW float64
+	NSMP, EWMP float64
 }
 
 // Board is one board's results matchpointed.
@@ -45,8 +45,8 @@ func Matchpoints(number int, results []travel.Result, expected int) Board {
 	for _, r := range results {
 		s := Scored{Result: r}
 		if r.Adjusted != nil {
-			s.NS = b.Top * float64(r.Adjusted.NS) / 100
-			s.EW = b.Top * float64(r.Adjusted.EW) / 100
+			s.NSMP = b.Top * float64(r.Adjusted.NS) / 100
+			s.EWMP = b.Top * float64(r.Adjusted.EW) / 100
 			b.Results = append(b.Results, s)
 			continue
 		}
@@ -63,8 +63,8 @@ func Matchpoints(number int, results []travel.Result, expected int) Board {
 		if b.Played < expected && b.Played > 0 {
 			mp = (mp+0.5)*float64(expected)/float64(b.Played) - 0.5
 		}
-		s.NS = round2(mp)
-		s.EW = round2(b.Top - mp)
+		s.NSMP = round2(mp)
+		s.EWMP = round2(b.Top - mp)
 		b.Results = append(b.Results, s)
 	}
 	return b
