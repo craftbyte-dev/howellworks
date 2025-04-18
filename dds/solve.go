@@ -5,6 +5,7 @@ package dds
 import (
 	"errors"
 	"fmt"
+	"math/bits"
 
 	"github.com/craftbyte-dev/howellworks/bridge"
 	"github.com/craftbyte-dev/howellworks/contract"
@@ -166,18 +167,18 @@ func (s *solver) search(alpha, beta int) int {
 	player := (s.leader + s.played) % 4
 	maximising := player%2 == 0
 	moves := s.moves(player)
-	if len(moves) == 0 {
+	if moves.n == 0 {
 		return 0
 	}
 	if s.played == 0 {
-		return s.searchTrickStart(alpha, beta, player, maximising, moves)
+		return s.searchTrickStart(alpha, beta, player, maximising, &moves)
 	}
-	return s.searchMoves(alpha, beta, player, maximising, moves)
+	return s.searchMoves(alpha, beta, player, maximising, &moves)
 }
 
 // searchTrickStart looks a position up in the table before searching it, and records what
 // the search found: an exact value inside the window, or a bound outside it.
-func (s *solver) searchTrickStart(alpha, beta, player int, maximising bool, moves []int) int {
+func (s *solver) searchTrickStart(alpha, beta, player int, maximising bool, moves *moveList) int {
 	k := s.key()
 	b, ok := s.table[k]
 	if !ok {
@@ -273,33 +274,36 @@ func bitsLeft(hand [4]uint16) int {
 func (s *solver) key() key {
 	k := key{leader: int8(s.leader)}
 	for suit := 0; suit < 4; suit++ {
-		var live uint16
-		for p := 0; p < 4; p++ {
-			live |= s.hands[p][suit]
-		}
-		next := 14
-		for r := 14; r >= 2; r-- {
+		h0, h1, h2, h3 := s.hands[0][suit], s.hands[1][suit], s.hands[2][suit], s.hands[3][suit]
+		live := h0 | h1 | h2 | h3
+		next := uint(14)
+		for live != 0 {
+			r := uint(15 - bits.LeadingZeros16(live))
 			bit := uint16(1) << r
-			if live&bit == 0 {
-				continue
+			to := uint16(1) << next
+			switch {
+			case h0&bit != 0:
+				k.hands[0][suit] |= to
+			case h1&bit != 0:
+				k.hands[1][suit] |= to
+			case h2&bit != 0:
+				k.hands[2][suit] |= to
+			default:
+				k.hands[3][suit] |= to
 			}
-			for p := 0; p < 4; p++ {
-				if s.hands[p][suit]&bit != 0 {
-					k.hands[p][suit] |= 1 << next
-				}
-			}
+			live &^= bit
 			next--
 		}
 	}
 	return k
 }
 
-func (s *solver) searchMoves(alpha, beta, player int, maximising bool, moves []int) int {
+func (s *solver) searchMoves(alpha, beta, player int, maximising bool, moves *moveList) int {
 	best := 14
 	if maximising {
 		best = -1
 	}
-	for _, m := range moves {
+	for _, m := range moves.cards[:moves.n] {
 		v := s.try(player, m, alpha, beta)
 		if maximising {
 			if v > best {
@@ -348,31 +352,41 @@ func (s *solver) try(player, card, alpha, beta int) int {
 	return v
 }
 
+// moveList holds the cards a player may try, in the order to try them. It lives on the
+// stack, which keeps the search from allocating at every node.
+type moveList struct {
+	n     int
+	cards [13]int
+}
+
+func (l *moveList) push(c int) { l.cards[l.n] = c; l.n++ }
+
 // moves lists the cards a player may play: any card on lead, otherwise one of the suit led
 // if they hold any. Of a run of cards with no card of another hand between them only the
 // highest is tried, since playing any one of them comes to the same.
-func (s *solver) moves(player int) []int {
-	var out []int
-	add := func(suit int) {
-		m := s.hands[player][suit]
-		var others uint16
-		for p := 0; p < 4; p++ {
-			if p != player {
-				others |= s.hands[p][suit]
-			}
-		}
-		for i := 0; i < s.played; i++ {
-			if s.trick[i]/16 == suit {
-				others |= 1 << (s.trick[i] % 16)
-			}
-		}
+//
+// Leads come sure winners first and then from the lowest card up; a player following tries
+// the cheapest card that wins the trick first, then the lowest, and plays low at once when
+// partner is already winning.
+func (s *solver) moves(player int) moveList {
+	var live [4]uint16
+	for suit := 0; suit < 4; suit++ {
+		live[suit] = s.hands[0][suit] | s.hands[1][suit] | s.hands[2][suit] | s.hands[3][suit]
+	}
+	for i := 0; i < s.played; i++ {
+		live[s.trick[i]/16] |= 1 << (s.trick[i] % 16)
+	}
+	var cand moveList
+	collect := func(suit int) {
+		mine := s.hands[player][suit]
+		others := live[suit] &^ mine
 		inRun := false
 		for r := 14; r >= 2; r-- {
 			bit := uint16(1) << r
 			switch {
-			case m&bit != 0:
+			case mine&bit != 0:
 				if !inRun {
-					out = append(out, suit*16+r)
+					cand.push(suit*16 + r)
 				}
 				inRun = true
 			case others&bit != 0:
@@ -380,53 +394,31 @@ func (s *solver) moves(player int) []int {
 			}
 		}
 	}
-	if s.played > 0 {
-		led := s.trick[0] / 16
-		if s.hands[player][led] != 0 {
-			add(led)
-		} else {
-			for suit := 3; suit >= 0; suit-- {
-				add(suit)
+	following := s.played > 0 && s.hands[player][s.trick[0]/16] != 0
+	if following {
+		collect(s.trick[0] / 16)
+	} else {
+		for suit := 3; suit >= 0; suit-- {
+			collect(suit)
+		}
+	}
+	var out moveList
+	if s.played == 0 {
+		// Sure winners, highest suit first, then the rest lowest first.
+		for i := 0; i < cand.n; i++ {
+			c := cand.cards[i]
+			if live[c/16]>>(c%16+1) == 0 {
+				out.push(c)
 			}
 		}
-		return s.order(player, out)
-	}
-	for suit := 3; suit >= 0; suit-- {
-		add(suit)
-	}
-	return s.orderLeads(out)
-}
-
-// orderLeads tries the leader's sure winners first, then the rest from the lowest up, which
-// is what a declarer usually does: cash what is there, then give up the lead cheaply.
-func (s *solver) orderLeads(moves []int) []int {
-	var live [4]uint16
-	for suit := 0; suit < 4; suit++ {
-		for p := 0; p < 4; p++ {
-			live[suit] |= s.hands[p][suit]
+		for i := cand.n - 1; i >= 0; i-- {
+			c := cand.cards[i]
+			if live[c/16]>>(c%16+1) != 0 {
+				out.push(c)
+			}
 		}
+		return out
 	}
-	tops := make([]int, 0, len(moves))
-	rest := make([]int, 0, len(moves))
-	for _, m := range moves {
-		suit, rank := m/16, m%16
-		if live[suit]>>(rank+1) == 0 {
-			tops = append(tops, m)
-		} else {
-			rest = append(rest, m)
-		}
-	}
-	out := append(moves[:0], tops...)
-	for i := len(rest) - 1; i >= 0; i-- {
-		out = append(out, rest[i])
-	}
-	return out
-}
-
-// order puts the likeliest best cards first for a player following to a trick, which makes
-// the search cut off sooner: a low card when partner is winning the trick, otherwise the
-// cheapest card that wins it, then the lowest that does not.
-func (s *solver) order(player int, moves []int) []int {
 	best := 0
 	for i := 1; i < s.played; i++ {
 		if s.beats(s.trick[i], s.trick[best]) {
@@ -434,21 +426,20 @@ func (s *solver) order(player int, moves []int) []int {
 		}
 	}
 	partnerWinning := (s.leader+best)%4 == (player+2)%4
-	winners := make([]int, 0, len(moves))
-	losers := make([]int, 0, len(moves))
-	for _, m := range moves {
-		if !partnerWinning && s.beats(m, s.trick[best]) {
-			winners = append(winners, m)
-		} else {
-			losers = append(losers, m)
+	top := s.trick[best]
+	// Candidates run from high to low: the winners, cheapest first, then the losers,
+	// lowest first.
+	if !partnerWinning {
+		for i := cand.n - 1; i >= 0; i-- {
+			if s.beats(cand.cards[i], top) {
+				out.push(cand.cards[i])
+			}
 		}
 	}
-	out := moves[:0]
-	for i := len(winners) - 1; i >= 0; i-- {
-		out = append(out, winners[i])
-	}
-	for i := len(losers) - 1; i >= 0; i-- {
-		out = append(out, losers[i])
+	for i := cand.n - 1; i >= 0; i-- {
+		if partnerWinning || !s.beats(cand.cards[i], top) {
+			out.push(cand.cards[i])
+		}
 	}
 	return out
 }
