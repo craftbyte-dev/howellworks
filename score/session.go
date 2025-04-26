@@ -83,6 +83,9 @@ func rank(field []Standing) {
 		if field[i].Percent != field[j].Percent {
 			return field[i].Percent > field[j].Percent
 		}
+		if field[i].Pair.Line != field[j].Pair.Line {
+			return field[i].Pair.Line < field[j].Pair.Line
+		}
 		return field[i].Pair.Number < field[j].Pair.Number
 	})
 	for i := 0; i < len(field); {
@@ -109,4 +112,21 @@ func (s Session) Standing(p movement.Pair) (Standing, bool) {
 		}
 	}
 	return Standing{}, false
+}
+
+// Overall ranks every pair of the session as one field, as an arrow switched Mitchell is
+// ranked: on percentage, whichever field the pair started in.
+func (s Session) Overall() []Standing {
+	var all []Standing
+	for _, field := range s.Fields {
+		all = append(all, field...)
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].Pair.Line != all[j].Pair.Line {
+			return all[i].Pair.Line < all[j].Pair.Line
+		}
+		return all[i].Pair.Number < all[j].Pair.Number
+	})
+	rank(all)
+	return all
 }

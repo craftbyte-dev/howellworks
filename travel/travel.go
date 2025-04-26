@@ -83,11 +83,10 @@ func parseLine(f []string, mitchell bool) (Result, error) {
 		nsLine, ewLine = movement.NSLine, movement.EWLine
 	}
 	for i, line := range []movement.Line{nsLine, ewLine} {
-		num, err := strconv.Atoi(f[1+i])
-		if err != nil || num < 1 {
-			return Result{}, fmt.Errorf("pair %q is not a number from 1 up", f[1+i])
+		p, err := parsePair(f[1+i], line, mitchell)
+		if err != nil {
+			return Result{}, err
 		}
-		p := movement.Pair{Line: line, Number: num}
 		if i == 0 {
 			res.NS = p
 		} else {
@@ -152,6 +151,19 @@ func parseLine(f []string, mitchell bool) (Result, error) {
 		return Result{}, fmt.Errorf("%d fields after the score", len(rest)-5)
 	}
 	return res, nil
+}
+
+// parsePair reads a pair number, in the field its column gives unless it names its own
+// field, as an east west pair sitting north south after an arrow switch is written "3EW".
+func parsePair(tok string, line movement.Line, mitchell bool) (movement.Pair, error) {
+	if num, err := strconv.Atoi(tok); err == nil && num >= 1 {
+		return movement.Pair{Line: line, Number: num}, nil
+	}
+	p, err := movement.ParsePair(tok)
+	if err != nil || p.Line == movement.Single || !mitchell {
+		return movement.Pair{}, fmt.Errorf("pair %q is not a number from 1 up", tok)
+	}
+	return p, nil
 }
 
 func parseAdjusted(s string) (Adjusted, error) {

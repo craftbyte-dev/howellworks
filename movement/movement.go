@@ -60,6 +60,7 @@ type Sitting struct {
 	Round, Table int
 	NS, EW       Pair
 	Set          int
+	Switched     bool // an arrow switch round: the east west pair sits north south
 }
 
 // Movement is a complete plan of a session.
@@ -170,4 +171,36 @@ func (m Movement) WithPhantom(p Pair) (Movement, error) {
 		}
 	}
 	return m, fmt.Errorf("pair %s is not in the movement", p)
+}
+
+// ArrowSwitch turns the arrows in the given rounds of a Mitchell: the east west pair of each
+// table sits north south and the north south pair east west, so that every pair plays some
+// boards in each direction and both fields can be ranked as one. Switching the last round,
+// or the last two, is usual.
+func (m Movement) ArrowSwitch(rounds ...int) (Movement, error) {
+	if len(m.Sittings) == 0 || m.Sittings[0].NS.Line != NSLine {
+		return m, fmt.Errorf("only a Mitchell has arrows to switch")
+	}
+	out := m
+	out.Sittings = append([]Sitting(nil), m.Sittings...)
+	for _, r := range rounds {
+		if r < 1 || r > m.Rounds {
+			return m, fmt.Errorf("round %d: the movement has %d", r, m.Rounds)
+		}
+		for i := range out.Sittings {
+			if s := &out.Sittings[i]; s.Round == r {
+				s.NS, s.EW, s.Switched = s.EW, s.NS, true
+			}
+		}
+	}
+	out.Name += ", arrow switch in round " + joinInts(rounds)
+	return out, nil
+}
+
+func joinInts(ns []int) string {
+	parts := make([]string, len(ns))
+	for i, n := range ns {
+		parts[i] = strconv.Itoa(n)
+	}
+	return strings.Join(parts, " and ")
 }
