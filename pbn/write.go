@@ -63,13 +63,20 @@ func writeTag(w *bufio.Writer, t Tag) {
 	}
 }
 
+// escape writes a value so that Read gives it back. A quote is always escaped; a backslash
+// only where Read would take it as the start of an escape, before a quote, another
+// backslash or the closing quote, so that the bare backslashes PBN tables carry in their
+// headers, as in "Denomination\2R", are written the way other programs write them.
 func escape(s string) string {
 	if !strings.ContainsAny(s, "\"\\") {
 		return s
 	}
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
-		if s[i] == '"' || s[i] == '\\' {
+		switch {
+		case s[i] == '"':
+			b.WriteByte('\\')
+		case s[i] == '\\' && (i+1 == len(s) || s[i+1] == '"' || s[i+1] == '\\'):
 			b.WriteByte('\\')
 		}
 		b.WriteByte(s[i])

@@ -13,14 +13,14 @@ func TestWriteGivesTheRosterInOrder(t *testing.T) {
 	g.Set("Note", "kept after the roster")
 	g.Set("Deal", "N:- - - -")
 	g.Set("Board", "3")
-	g.Set("Event", `Club "B" final \ heat`)
+	g.Set("Event", `Club "B" final \ heat \\ end\`)
 	var out strings.Builder
 	if err := pbn.Write(&out, []pbn.Game{g}); err != nil {
 		t.Fatal(err)
 	}
 	want := `% PBN 2.1
 % EXPORT
-[Event "Club \"B\" final \\ heat"]
+[Event "Club \"B\" final \ heat \\\ end\\"]
 [Site ""]
 [Date ""]
 [Board "3"]
@@ -39,6 +39,13 @@ func TestWriteGivesTheRosterInOrder(t *testing.T) {
 `
 	if out.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
+	}
+	back, err := pbn.Read(strings.NewReader(out.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := back[0].Get("Event"); got != g.Get("Event") {
+		t.Errorf("read back %q, wrote %q", got, g.Get("Event"))
 	}
 }
 
