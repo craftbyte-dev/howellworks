@@ -2,7 +2,9 @@ package dds
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/craftbyte-dev/howellworks/bridge"
 	"github.com/craftbyte-dev/howellworks/contract"
@@ -50,38 +52,76 @@ func (t Table) String() string {
 
 // SolveTable fills the table for a deal. The four searches in each strain share one table
 // of positions, since what North and South can take from a position does not depend on who
-// declared.
+// declared. The five strains share nothing, and are searched side by side by as many
+// workers as the options allow.
 func SolveTable(d bridge.Deal, opt Options) (Table, int, error) {
+	type outcome struct {
+		tricks [4]int
+		nodes  int
+		err    error
+	}
+	workers := opt.Workers
+	if workers < 1 {
+		workers = runtime.NumCPU()
+	}
+	results := make([]outcome, len(contract.Strains))
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < min(workers, len(contract.Strains)); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				r := &results[i]
+				r.tricks, r.nodes, r.err = solveStrain(d, contract.Strains[i], opt)
+			}
+		}()
+	}
+	for i := range contract.Strains {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
 	var t Table
 	nodes := 0
-	for _, strain := range contract.Strains {
-		var s *solver
-		for _, declarer := range bridge.Seats {
-			p := Position{Hands: d, Strain: strain, Leader: declarer.Next()}
-			fresh, total, err := newSolver(p)
-			if err != nil {
-				return Table{}, nodes, err
-			}
-			if s == nil {
-				s = fresh
-				s.limit = opt.MaxNodes
-				if s.limit == 0 {
-					s.limit = 10_000_000
-				}
-			} else {
-				s.hands, s.leader, s.played = fresh.hands, fresh.leader, 0
-			}
-			ns, err := s.run(total)
-			if err != nil {
-				return Table{}, s.nodes + nodes, fmt.Errorf("%s by %s: %w", strain, declarer.Name(), err)
-			}
-			if declarer.Side() == bridge.NS {
-				t[strain][declarer] = ns
-			} else {
-				t[strain][declarer] = total - ns
-			}
+	for i, r := range results {
+		nodes += r.nodes
+		if r.err != nil {
+			return Table{}, nodes, r.err
 		}
-		nodes += s.nodes
+		t[contract.Strains[i]] = r.tricks
 	}
 	return t, nodes, nil
+}
+
+// solveStrain finds every declarer's tricks in one strain.
+func solveStrain(d bridge.Deal, strain contract.Strain, opt Options) ([4]int, int, error) {
+	var out [4]int
+	var s *solver
+	for _, declarer := range bridge.Seats {
+		p := Position{Hands: d, Strain: strain, Leader: declarer.Next()}
+		fresh, total, err := newSolver(p)
+		if err != nil {
+			return out, 0, err
+		}
+		if s == nil {
+			s = fresh
+			s.limit = opt.MaxNodes
+			if s.limit == 0 {
+				s.limit = 10_000_000
+			}
+		} else {
+			s.hands, s.leader, s.played = fresh.hands, fresh.leader, 0
+		}
+		ns, err := s.run(total)
+		if err != nil {
+			return out, s.nodes, fmt.Errorf("%s by %s: %w", strain, declarer.Name(), err)
+		}
+		if declarer.Side() == bridge.NS {
+			out[declarer] = ns
+		} else {
+			out[declarer] = total - ns
+		}
+	}
+	return out, s.nodes, nil
 }

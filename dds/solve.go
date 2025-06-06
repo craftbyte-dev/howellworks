@@ -25,8 +25,12 @@ type Position struct {
 
 // Options limits a search.
 type Options struct {
-	// MaxNodes stops a search that visits more positions; zero means ten million.
+	// MaxNodes stops a search that visits more positions; zero means ten million. A table
+	// gives each strain its own limit.
 	MaxNodes int
+	// Workers is how many strains of a table are searched at once; zero means one for each
+	// processor.
+	Workers int
 }
 
 // Result is the outcome of a search.

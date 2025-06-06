@@ -99,3 +99,21 @@ func TestTableErrors(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestWorkersDoNotChangeTheTable(t *testing.T) {
+	rng := rand.New(rand.NewPCG(46, 46))
+	for i := 0; i < 5; i++ {
+		d := ending(rng, 6)
+		one, n1, err := dds.SolveTable(d, dds.Options{Workers: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		many, n2, err := dds.SolveTable(d, dds.Options{Workers: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if one != many || n1 != n2 {
+			t.Errorf("one worker %v (%d nodes), five %v (%d)", one, n1, many, n2)
+		}
+	}
+}
