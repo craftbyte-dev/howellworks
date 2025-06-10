@@ -128,3 +128,20 @@ func TestSessionUsage(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestSessionAsAWebPage(t *testing.T) {
+	dir := t.TempDir()
+	pbnPath := filepath.Join(dir, "boards.pbn")
+	boards := run("", "deal", "--seed", "1", "--boards", "1-3").out
+	os.WriteFile(pbnPath, []byte(boards), 0o644)
+	r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--format", "html", "--pbn", pbnPath, "--event", "Tuesday", "-")
+	if r.code != cli.OK || !strings.Contains(r.out, "<h1>Tuesday</h1>") || strings.Count(r.out, `class="hand"`) != 3 {
+		t.Errorf("%+v", r)
+	}
+	if r := run(threeTables, "session", "--mitchell", "3", "--pbn", pbnPath, "-"); r.code != cli.Usage || !strings.Contains(r.err, "html sheet") {
+		t.Errorf("%+v", r)
+	}
+	if r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--format", "html", "--pbn", "/no/such", "-"); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+}

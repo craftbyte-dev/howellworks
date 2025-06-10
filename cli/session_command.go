@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/craftbyte-dev/howellworks/bridge"
 	"github.com/craftbyte-dev/howellworks/movement"
 	"github.com/craftbyte-dev/howellworks/render"
 	"github.com/craftbyte-dev/howellworks/score"
@@ -15,7 +16,7 @@ func init() {
 	register("session", command{
 		summary: "score a session's travellers by matchpoints or IMPs",
 		usage: "howellworks session (--mitchell TABLES | --howell PAIRS) [movement options]\n" +
-			"       [--imps butler|cross] [--format text|csv|json] [--names FILE] [--event NAME]\n" +
+			"       [--imps butler|cross] [--format text|csv|json|html] [--pbn FILE] [--names FILE] [--event NAME]\n" +
 			"       [--overall] [--travellers] TRAVELLERS",
 		run: sessionCommand,
 	})
@@ -47,7 +48,7 @@ func readNames(e env, path string) (map[movement.Pair]string, error) {
 }
 
 func sessionCommand(e env, argv []string) error {
-	valued := append([]string{"imps", "format", "names", "event"}, movementOptions...)
+	valued := append([]string{"imps", "format", "names", "event", "pbn"}, movementOptions...)
 	a, err := parseArgs(argv, valued, []string{"overall", "travellers"})
 	if err != nil {
 		return usagef("%v", err)
@@ -56,8 +57,11 @@ func sessionCommand(e env, argv []string) error {
 		return usagef("want one travellers file")
 	}
 	format := a.value("format", "text")
-	if format != "text" && format != "csv" && format != "json" {
-		return usagef("--format %q: want text, csv or json", format)
+	if format != "text" && format != "csv" && format != "json" && format != "html" {
+		return usagef("--format %q: want text, csv, json or html", format)
+	}
+	if a.value("pbn", "") != "" && format != "html" {
+		return usagef("--pbn adds the hands to an html sheet")
 	}
 	method := a.value("imps", "")
 	if method != "" && method != "butler" && method != "cross" {
@@ -98,6 +102,20 @@ func sessionCommand(e env, argv []string) error {
 	case format == "csv":
 		s := score.Score(results)
 		if err := render.StandingsCSV(&out, s); err != nil {
+			return err
+		}
+	case format == "html":
+		deals := map[int]bridge.Board{}
+		if path := a.value("pbn", ""); path != "" {
+			boards, _, err := readBoards(e, path)
+			if err != nil {
+				return err
+			}
+			for _, b := range boards {
+				deals[b.Number] = b
+			}
+		}
+		if err := render.SessionHTML(&out, event, score.Score(results), deals, names); err != nil {
 			return err
 		}
 	case format == "json":
