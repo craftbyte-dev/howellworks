@@ -120,3 +120,24 @@ func TestEnding(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestSearchOptions(t *testing.T) {
+	r := run(solvable, "solve", "--board", "1", "--workers", "1", "--max-table", "1000", "-")
+	if r.code != cli.OK || !strings.Contains(r.out, "Par NS 1510 7S by NS\n") {
+		t.Errorf("%+v", r)
+	}
+	r = run("", "ending", "--leader", "S", "--max-table", "10", "N:AQ.2.. 76.5.. 54.4.. K3.3..")
+	if r.code != cli.OK || !strings.Contains(r.out, "North South 2") {
+		t.Errorf("%+v", r)
+	}
+	for _, c := range [][]string{
+		{"solve", "--workers", "-1", "-"},
+		{"solve", "--max-table", "lots", "-"},
+		{"solve", "--max-nodes", "0", "-"},
+		{"ending", "--leader", "S", "--max-table", "x", "N:A... K... Q... J..."},
+	} {
+		if r := run(solvable, c...); r.code != cli.Usage || !strings.Contains(r.err, "must be a whole number") {
+			t.Errorf("%v: %+v", c, r)
+		}
+	}
+}

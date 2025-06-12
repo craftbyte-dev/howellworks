@@ -111,3 +111,19 @@ func TestSolverAgreesInTheMiddleOfATrick(t *testing.T) {
 		checked++
 	}
 }
+
+func TestASmallTableStillGivesTheRightAnswer(t *testing.T) {
+	rng := rand.New(rand.NewPCG(48, 48))
+	for i := 0; i < 60; i++ {
+		d := ending(rng, 4)
+		strain := contract.Strains[i%5]
+		leader := bridge.Seat(i % 4)
+		got, err := dds.Solve(dds.Position{Hands: d, Strain: strain, Leader: leader}, dds.Options{MaxTable: 50})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := reference(d, strain, leader, nil); got.NS != want {
+			t.Fatalf("with 50 positions remembered: solver %d, minimax %d", got.NS, want)
+		}
+	}
+}

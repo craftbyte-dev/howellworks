@@ -15,7 +15,7 @@ import (
 func init() {
 	register("solve", command{
 		summary: "double dummy table and par for every board of a PBN file",
-		usage:   "howellworks solve [--board N] [--max-nodes N] [--write OUT.pbn] FILE.pbn",
+		usage:   "howellworks solve [--board N] [--max-nodes N] [--max-table N] [--workers N] [--write OUT.pbn] FILE.pbn",
 		run:     solveCommand,
 	})
 	register("ending", command{
@@ -26,20 +26,20 @@ func init() {
 }
 
 func solveCommand(e env, argv []string) error {
-	a, err := parseArgs(argv, []string{"board", "max-nodes", "write"}, nil)
+	a, err := parseArgs(argv, []string{"board", "max-nodes", "max-table", "workers", "write"}, nil)
 	if err != nil {
 		return usagef("%v", err)
 	}
 	if len(a.words) != 1 {
 		return usagef("want one PBN file")
 	}
+	opt, err := searchOptions(a)
+	if err != nil {
+		return err
+	}
 	only, err := a.int("board", 0)
 	if err != nil {
 		return usagef("%v", err)
-	}
-	limit, err := a.int("max-nodes", 200_000_000)
-	if err != nil || limit < 1 {
-		return usagef("--max-nodes must be a whole number from 1")
 	}
 	boards, games, err := readBoards(e, a.words[0])
 	if err != nil {
@@ -55,7 +55,7 @@ func solveCommand(e env, argv []string) error {
 			return fmt.Errorf("%s:%v", a.words[0], err)
 		}
 		if !known {
-			if table, _, err = dds.SolveTable(b.Deal, dds.Options{MaxNodes: limit}); err != nil {
+			if table, _, err = dds.SolveTable(b.Deal, opt); err != nil {
 				return fmt.Errorf("board %d: %v", b.Number, err)
 			}
 		}
@@ -81,7 +81,7 @@ func solveCommand(e env, argv []string) error {
 }
 
 func endingCommand(e env, argv []string) error {
-	a, err := parseArgs(argv, []string{"strain", "leader", "max-nodes"}, nil)
+	a, err := parseArgs(argv, []string{"strain", "leader", "max-nodes", "max-table"}, nil)
 	if err != nil {
 		return usagef("%v", err)
 	}
@@ -96,19 +96,41 @@ func endingCommand(e env, argv []string) error {
 	if err != nil {
 		return usagef("--leader: %v", err)
 	}
-	limit, err := a.int("max-nodes", 200_000_000)
+	opt, err := searchOptions(a)
 	if err != nil {
-		return usagef("%v", err)
+		return err
 	}
 	d, err := bridge.ParseDeal(a.words[0])
 	if err != nil {
 		return usagef("%v", err)
 	}
-	r, err := dds.Solve(dds.Position{Hands: d, Strain: strain, Leader: leader}, dds.Options{MaxNodes: limit})
+	r, err := dds.Solve(dds.Position{Hands: d, Strain: strain, Leader: leader}, opt)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintf(e.stdout, "In %s with %s on lead: North South %d, East West %d (%d positions)\n",
 		strain, leader.Name(), r.NS, r.EW, r.Nodes)
 	return nil
+}
+
+// searchOptions reads the limits a double dummy search runs under: how many positions it
+// may visit and remember, and how many strains it searches at once.
+func searchOptions(a args) (dds.Options, error) {
+	var opt dds.Options
+	for _, o := range []struct {
+		name     string
+		fallback int
+		into     *int
+	}{
+		{"max-nodes", 200_000_000, &opt.MaxNodes},
+		{"max-table", 0, &opt.MaxTable},
+		{"workers", 0, &opt.Workers},
+	} {
+		n, err := a.int(o.name, o.fallback)
+		if err != nil || n < 0 || o.name == "max-nodes" && n == 0 {
+			return opt, usagef("--%s must be a whole number from 1", o.name)
+		}
+		*o.into = n
+	}
+	return opt, nil
 }

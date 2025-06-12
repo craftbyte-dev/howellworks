@@ -31,6 +31,10 @@ type Options struct {
 	// Workers is how many strains of a table are searched at once; zero means one for each
 	// processor.
 	Workers int
+	// MaxTable is how many positions a search remembers before it forgets them all and
+	// starts again, which bounds its memory; zero means four million, a few hundred
+	// megabytes.
+	MaxTable int
 }
 
 // Result is the outcome of a search.
@@ -48,6 +52,7 @@ type solver struct {
 	nodes  int
 	limit  int
 	table  map[key]bounds
+	cap    int
 }
 
 // key identifies a position at the start of a trick. The ranks in each suit are compressed
@@ -67,11 +72,8 @@ func Solve(p Position, opt Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	s.limit = opt.MaxNodes
-	if s.limit == 0 {
-		s.limit = 10_000_000
-	}
-	ns, err := s.run(total)
+	s.configure(opt)
+	ns, err := s.run(total, total/2)
 	if err != nil {
 		return Result{Nodes: s.nodes}, err
 	}
@@ -128,12 +130,24 @@ func newSolver(p Position) (*solver, int, error) {
 	return s, lengths[0], nil
 }
 
+// configure applies a search's limits.
+func (s *solver) configure(opt Options) {
+	s.limit = opt.MaxNodes
+	if s.limit == 0 {
+		s.limit = 10_000_000
+	}
+	s.cap = opt.MaxTable
+	if s.cap == 0 {
+		s.cap = 1 << 22
+	}
+}
+
 // run finds the exact value by a series of null window searches, each asking only whether
-// North and South can take at least so many tricks. The table keeps what each one learns,
-// so the later ones are cheap.
-func (s *solver) run(total int) (int, error) {
+// North and South can take at least so many tricks, starting from a guess. The table keeps
+// what each one learns, so the later ones are cheap, and a good guess saves most of them.
+func (s *solver) run(total, guess int) (int, error) {
 	lower, upper := 0, total
-	guess := total / 2
+	guess = min(max(guess, 0), total)
 	for lower < upper {
 		target := max(guess, lower+1)
 		v := s.search(target-1, target)
@@ -212,6 +226,9 @@ func (s *solver) searchTrickStart(alpha, beta, player int, maximising bool, move
 		b.lower, b.upper = int8(v), int8(v)
 	}
 	if s.nodes <= s.limit {
+		if len(s.table) >= s.cap {
+			s.table = make(map[key]bounds, s.cap/4)
+		}
 		s.table[k] = b
 	}
 	return v

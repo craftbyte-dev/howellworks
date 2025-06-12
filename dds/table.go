@@ -106,14 +106,20 @@ func solveStrain(d bridge.Deal, strain contract.Strain, opt Options) ([4]int, in
 		}
 		if s == nil {
 			s = fresh
-			s.limit = opt.MaxNodes
-			if s.limit == 0 {
-				s.limit = 10_000_000
-			}
+			s.configure(opt)
 		} else {
 			s.hands, s.leader, s.played = fresh.hands, fresh.leader, 0
 		}
-		ns, err := s.run(total)
+		// North and South take much the same in a strain whoever declares, so the result
+		// for the partner already searched is the best first guess.
+		guess := total / 2
+		if partner := declarer.Partner(); partner < declarer {
+			guess = out[partner]
+		}
+		if declarer.Side() == bridge.EW {
+			guess = total - guess
+		}
+		ns, err := s.run(total, guess)
 		if err != nil {
 			return out, s.nodes, fmt.Errorf("%s by %s: %w", strain, declarer.Name(), err)
 		}
