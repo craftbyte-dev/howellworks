@@ -3,10 +3,8 @@ package render
 import (
 	"html/template"
 	"io"
-	"strconv"
 
 	"github.com/craftbyte-dev/howellworks/bridge"
-	"github.com/craftbyte-dev/howellworks/contract"
 	"github.com/craftbyte-dev/howellworks/movement"
 	"github.com/craftbyte-dev/howellworks/score"
 )
@@ -85,17 +83,9 @@ func SessionHTML(w io.Writer, title string, s score.Session, deals map[int]bridg
 		rows := append([]score.Scored(nil), b.Results...)
 		sortScored(rows)
 		for _, r := range rows {
-			hr := htmlResult{NS: r.NS.String(), EW: r.EW.String(), NSMP: Number(r.NSMP), EWMP: Number(r.EWMP)}
-			switch {
-			case r.Adjusted != nil:
-				hr.Contract = "A" + strconv.Itoa(r.Adjusted.NS) + "/" + strconv.Itoa(r.Adjusted.EW)
-			case r.Contract.Passed:
-				hr.Contract, hr.Score = "Pass", "0"
-			default:
-				hr.Contract, hr.By = r.Contract.Short(), r.Contract.Declarer.String()
-				hr.Result, hr.Score = contract.Result(r.Contract, r.Tricks), strconv.Itoa(r.Score)
-			}
-			hb.Rows = append(hb.Rows, hr)
+			d := describe(r)
+			hb.Rows = append(hb.Rows, htmlResult{NS: r.NS.String(), EW: r.EW.String(), Contract: d.Contract,
+				By: d.Declarer, Result: d.Result, Score: d.Score, NSMP: Number(r.NSMP), EWMP: Number(r.EWMP)})
 		}
 		p.Boards = append(p.Boards, hb)
 	}

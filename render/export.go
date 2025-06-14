@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/craftbyte-dev/howellworks/contract"
 	"github.com/craftbyte-dev/howellworks/movement"
 	"github.com/craftbyte-dev/howellworks/score"
 )
@@ -51,22 +50,9 @@ func ResultsCSV(w io.Writer, s score.Session) error {
 	cw.Write([]string{"board", "ns", "ew", "contract", "declarer", "lead", "result", "ns_score", "ns_mp", "ew_mp"})
 	for _, b := range s.Boards {
 		for _, r := range b.Results {
-			row := []string{strconv.Itoa(b.Number), r.NS.String(), r.EW.String()}
-			switch {
-			case r.Adjusted != nil:
-				row = append(row, "A"+strconv.Itoa(r.Adjusted.NS)+"/"+strconv.Itoa(r.Adjusted.EW), "", "", "", "")
-			case r.Contract.Passed:
-				row = append(row, "Pass", "", "", "", "0")
-			default:
-				lead := ""
-				if r.Lead != nil {
-					lead = r.Lead.String()
-				}
-				row = append(row, r.Contract.Short(), r.Contract.Declarer.String(), lead,
-					contract.Result(r.Contract, r.Tricks), strconv.Itoa(r.Score))
-			}
-			row = append(row, Number(r.NSMP), Number(r.EWMP))
-			cw.Write(row)
+			d := describe(r)
+			cw.Write([]string{strconv.Itoa(b.Number), r.NS.String(), r.EW.String(), d.Contract,
+				d.Declarer, d.Lead, d.Result, d.Score, Number(r.NSMP), Number(r.EWMP)})
 		}
 	}
 	cw.Flush()
@@ -118,18 +104,12 @@ func SessionJSON(w io.Writer, event string, s score.Session) error {
 	for _, b := range s.Boards {
 		jb := jsonBoard{Board: b.Number, Top: b.Top}
 		for _, r := range b.Results {
-			jr := jsonResult{NS: r.NS.String(), EW: r.EW.String(), NSMP: r.NSMP, EWMP: r.EWMP}
-			switch {
-			case r.Adjusted != nil:
-				jr.Contract = "A" + strconv.Itoa(r.Adjusted.NS) + "/" + strconv.Itoa(r.Adjusted.EW)
-			case r.Contract.Passed:
-				jr.Contract = "Pass"
-				zero := 0
-				jr.Score = &zero
-			default:
+			d := describe(r)
+			jr := jsonResult{NS: r.NS.String(), EW: r.EW.String(), NSMP: r.NSMP, EWMP: r.EWMP,
+				Contract: d.Contract, Declarer: d.Declarer, Result: d.Result}
+			if d.Played {
 				score := r.Score
-				jr.Contract, jr.Declarer, jr.Score = r.Contract.Short(), r.Contract.Declarer.String(), &score
-				jr.Result = contract.Result(r.Contract, r.Tricks)
+				jr.Score = &score
 			}
 			jb.Results = append(jb.Results, jr)
 		}

@@ -1,7 +1,6 @@
 package score
 
 import (
-	"fmt"
 	"math"
 	"sort"
 
@@ -88,19 +87,12 @@ func rank(field []Standing) {
 		}
 		return field[i].Pair.Number < field[j].Pair.Number
 	})
-	for i := 0; i < len(field); {
-		j := i
-		for j < len(field) && field[j].Percent == field[i].Percent {
-			j++
-		}
-		place := fmt.Sprint(i + 1)
-		if j-i > 1 {
-			place += "="
-		}
-		for k := i; k < j; k++ {
-			field[k].Rank = place
-		}
-		i = j
+	values := make([]float64, len(field))
+	for i, st := range field {
+		values[i] = st.Percent
+	}
+	for i, place := range Places(values) {
+		field[i].Rank = place
 	}
 }
 

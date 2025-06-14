@@ -1,6 +1,7 @@
 package render
 
 import (
+	"sort"
 	"strconv"
 
 	"github.com/craftbyte-dev/howellworks/contract"
@@ -53,44 +54,53 @@ func Traveller(b score.Board) string {
 	rows := append([]score.Scored(nil), b.Results...)
 	sortScored(rows)
 	for _, r := range rows {
-		cells := []string{r.NS.String(), r.EW.String()}
+		d := describe(r)
+		ns, ew := "", ""
 		switch {
-		case r.Adjusted != nil:
-			cells = append(cells, "A"+strconv.Itoa(r.Adjusted.NS)+"/"+strconv.Itoa(r.Adjusted.EW), "", "", "", "", "")
-		case r.Contract.Passed:
-			cells = append(cells, "Pass", "", "", "", "", "")
+		case r.Adjusted != nil || r.Contract.Passed:
+		case r.Score >= 0:
+			ns = d.Score
 		default:
-			lead := ""
-			if r.Lead != nil {
-				lead = r.Lead.String()
-			}
-			ns, ew := "", ""
-			if r.Score >= 0 {
-				ns = strconv.Itoa(r.Score)
-			} else {
-				ew = strconv.Itoa(-r.Score)
-			}
-			cells = append(cells, r.Contract.Short(), r.Contract.Declarer.String(), lead,
-				contract.Result(r.Contract, r.Tricks), ns, ew)
+			ew = strconv.Itoa(-r.Score)
 		}
-		cells = append(cells, Number(r.NSMP), Number(r.EWMP))
-		t.Add(cells...)
+		t.Add(r.NS.String(), r.EW.String(), d.Contract, d.Declarer, d.Lead, d.Result, ns, ew,
+			Number(r.NSMP), Number(r.EWMP))
 	}
 	return "Board " + strconv.Itoa(b.Number) + "\n" + t.Text()
 }
 
 // sortScored orders results by north south score, best first, artificial scores last.
 func sortScored(rows []score.Scored) {
-	key := func(r score.Scored) (bool, int) { return r.Adjusted != nil, -r.Score }
-	for i := 1; i < len(rows); i++ {
-		for j := i; j > 0; j-- {
-			a1, s1 := key(rows[j-1])
-			a2, s2 := key(rows[j])
-			if a1 && !a2 || a1 == a2 && s1 > s2 {
-				rows[j-1], rows[j] = rows[j], rows[j-1]
-			} else {
-				break
-			}
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if (a.Adjusted != nil) != (b.Adjusted != nil) {
+			return b.Adjusted != nil
 		}
+		return a.Score > b.Score
+	})
+}
+
+// described is a result as every output writes it, each part empty where it does not
+// apply: an artificial score has only its contract column, a passed board its score.
+type described struct {
+	Contract, Declarer, Lead, Result string
+	Score                            string // to north south
+	Played                           bool
+}
+
+func describe(r score.Scored) described {
+	switch {
+	case r.Adjusted != nil:
+		return described{Contract: r.Adjusted.String()}
+	case r.Contract.Passed:
+		return described{Contract: "Pass", Score: "0", Played: true}
 	}
+	d := described{
+		Contract: r.Contract.Short(), Declarer: r.Contract.Declarer.String(),
+		Result: contract.Result(r.Contract, r.Tricks), Score: strconv.Itoa(r.Score), Played: true,
+	}
+	if r.Lead != nil {
+		d.Lead = r.Lead.String()
+	}
+	return d
 }

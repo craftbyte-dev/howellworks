@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/craftbyte-dev/howellworks/score"
 )
 
 // ByeVP is what a team scores for a round it sits out, as many Swiss events give it.
@@ -130,19 +132,12 @@ func (ev Event) Standings() []Standing {
 		s.VP = float64(int(s.VP*100+0.5)) / 100
 		res[i] = *s
 	}
-	for i := 0; i < len(res); {
-		j := i
-		for j < len(res) && res[j].VP == res[i].VP {
-			j++
-		}
-		place := strconv.Itoa(i + 1)
-		if j-i > 1 {
-			place += "="
-		}
-		for k := i; k < j; k++ {
-			res[k].Rank = place
-		}
-		i = j
+	values := make([]float64, len(res))
+	for i, st := range res {
+		values[i] = st.VP
+	}
+	for i, place := range score.Places(values) {
+		res[i].Rank = place
 	}
 	return res
 }

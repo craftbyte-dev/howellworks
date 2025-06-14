@@ -19,6 +19,11 @@ type Adjusted struct {
 	NS, EW int
 }
 
+// String writes the artificial score as a traveller does: "A60/40".
+func (a Adjusted) String() string {
+	return "A" + strconv.Itoa(a.NS) + "/" + strconv.Itoa(a.EW)
+}
+
 // Result is one line of a traveller.
 type Result struct {
 	Board    int

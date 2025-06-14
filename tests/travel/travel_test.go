@@ -90,3 +90,9 @@ func TestTravellerErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestAdjustedText(t *testing.T) {
+	if got := (travel.Adjusted{NS: 60, EW: 40}).String(); got != "A60/40" {
+		t.Errorf("%s", got)
+	}
+}
