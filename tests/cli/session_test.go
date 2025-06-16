@@ -145,3 +145,16 @@ func TestSessionAsAWebPage(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestSessionPersonalCard(t *testing.T) {
+	r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--card", "2ew", "-")
+	if r.code != cli.OK || !strings.Contains(r.out, "\nPair 2EW\nBoard  Sat  Against") || strings.Count(r.out, "  EW  ") != 3 {
+		t.Errorf("%+v", r)
+	}
+	if r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--card", "nobody", "-"); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+	if r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--card", "9NS", "-"); r.code != cli.Failed || !strings.Contains(r.err, "played no boards") {
+		t.Errorf("%+v", r)
+	}
+}

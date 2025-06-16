@@ -17,7 +17,7 @@ func init() {
 		summary: "score a session's travellers by matchpoints or IMPs",
 		usage: "howellworks session (--mitchell TABLES | --howell PAIRS) [movement options]\n" +
 			"       [--imps butler|cross] [--format text|csv|json|html] [--pbn FILE] [--names FILE] [--event NAME]\n" +
-			"       [--overall] [--travellers] TRAVELLERS",
+			"       [--overall] [--travellers] [--card PAIR] TRAVELLERS",
 		run: sessionCommand,
 	})
 }
@@ -48,7 +48,7 @@ func readNames(e env, path string) (map[movement.Pair]string, error) {
 }
 
 func sessionCommand(e env, argv []string) error {
-	valued := append([]string{"imps", "format", "names", "event", "pbn"}, movementOptions...)
+	valued := append([]string{"imps", "format", "names", "event", "pbn", "card"}, movementOptions...)
 	a, err := parseArgs(argv, valued, []string{"overall", "travellers"})
 	if err != nil {
 		return usagef("%v", err)
@@ -140,6 +140,17 @@ func sessionCommand(e env, argv []string) error {
 					fmt.Fprintf(&out, "%s\n%s", render.FieldName(l), render.Ranking(field, names))
 				}
 			}
+		}
+		if text := a.value("card", ""); text != "" {
+			p, err := movement.ParsePair(text)
+			if err != nil {
+				return usagef("--card: %v", err)
+			}
+			card, err := render.PersonalCard(s, p, names[p])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(&out, "\n%s", card)
 		}
 		if a.has("travellers") {
 			for _, b := range s.Boards {
