@@ -158,3 +158,10 @@ func TestSessionPersonalCard(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestSessionFrequencies(t *testing.T) {
+	r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--frequencies", "-")
+	if r.code != cli.OK || strings.Count(r.out, "most often") != 3 || !strings.Contains(r.out, "Board 2, most often 3NT S (2 of 3)") {
+		t.Errorf("%+v", r)
+	}
+}

@@ -17,7 +17,7 @@ func init() {
 		summary: "score a session's travellers by matchpoints or IMPs",
 		usage: "howellworks session (--mitchell TABLES | --howell PAIRS) [movement options]\n" +
 			"       [--imps butler|cross] [--format text|csv|json|html] [--pbn FILE] [--names FILE] [--event NAME]\n" +
-			"       [--overall] [--travellers] [--card PAIR] TRAVELLERS",
+			"       [--overall] [--travellers] [--frequencies] [--card PAIR] TRAVELLERS",
 		run: sessionCommand,
 	})
 }
@@ -49,7 +49,7 @@ func readNames(e env, path string) (map[movement.Pair]string, error) {
 
 func sessionCommand(e env, argv []string) error {
 	valued := append([]string{"imps", "format", "names", "event", "pbn", "card"}, movementOptions...)
-	a, err := parseArgs(argv, valued, []string{"overall", "travellers"})
+	a, err := parseArgs(argv, valued, []string{"overall", "travellers", "frequencies"})
 	if err != nil {
 		return usagef("%v", err)
 	}
@@ -151,6 +151,11 @@ func sessionCommand(e env, argv []string) error {
 				return err
 			}
 			fmt.Fprintf(&out, "\n%s", card)
+		}
+		if a.has("frequencies") {
+			for _, b := range s.Boards {
+				fmt.Fprintf(&out, "\n%s", render.FrequencyTable(b))
+			}
 		}
 		if a.has("travellers") {
 			for _, b := range s.Boards {
