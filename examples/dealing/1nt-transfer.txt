@@ -1,0 +1,3 @@
+# Practice hands for a no trump opening and a transfer to a major.
+north: hcp 15-17, balanced
+south: hearts 5+, hcp 0-9

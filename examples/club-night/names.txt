@@ -1,0 +1,11 @@
+# pair names for the club night example
+1NS Ayres and Brook
+2NS Carter and Moss
+3NS Ellis and Ford
+4NS Gray and Hale
+5NS Irving and Jowett
+1EW Kemp and Lister
+2EW Marsh and Nolan
+3EW Oakes and Pryor
+4EW Quinn and Rudd
+5EW Shaw and Tate

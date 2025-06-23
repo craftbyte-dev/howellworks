@@ -1,0 +1,19 @@
+# Harrogate against Ripon, county league, sixteen boards.
+# Harrogate sit north south in the open room and east west in the closed room.
+# board  open room           |  closed room
+1  4S N =                    |  4S N =
+2  3NT S -1                  |  2NT S =
+3  4HX E -2                  |  4H E =
+4  1NT W +1                  |  2D E =
+5  6S N =                    |  4S N +2
+6  3C W =                    |  3NT W -2
+7  pass                      |  1H S -1
+8  2S N +1                   |  3S N =
+9  3NT E =                   |  3NT E +1
+10 5DX N -1                  |  4H W =
+11 4S S =                    |  4S S -1
+12 2H E -1                   |  2H E -1
+13 3NT N +2                  |  6NT N -1
+14 1NT S =                   |  1NT N +1
+15 4H W -1                   |  4H W =
+16 3D N =                    |  2S E -2

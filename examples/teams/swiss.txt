@@ -1,0 +1,24 @@
+# Yorkshire Swiss teams, three rounds played, eight teams in seeding order.
+team Harrogate
+team Ripon
+team York
+team Leeds
+team Selby
+team Wetherby
+team Otley
+team Ilkley
+# round 1
+1 Harrogate Ripon 15.00 5.00
+1 York Leeds 10.31 9.69
+1 Selby Wetherby 4.48 15.52
+1 Otley Ilkley 12.80 7.20
+# round 2
+2 Wetherby Harrogate 9.07 10.93
+2 Otley York 16.73 3.27
+2 Leeds Ripon 11.71 8.29
+2 Ilkley Selby 13.85 6.15
+# round 3
+3 Otley Harrogate 7.84 12.16
+3 Wetherby Ilkley 14.42 5.58
+3 Leeds Selby 10.00 10.00
+3 Ripon York 17.16 2.84
