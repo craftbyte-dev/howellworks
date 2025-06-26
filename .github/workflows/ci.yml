@@ -1,0 +1,106 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: gofmt, vet and staticcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "not formatted:"; echo "$out"; exit 1; fi
+      - name: vet
+        run: go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@2024.1.1 ./...
+
+  test:
+    name: tests on ${{ matrix.os }} go ${{ matrix.go }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-latest]
+        go: ["1.23.5"]
+        include:
+          - os: ubuntu-24.04
+            go: "1.24.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: build
+        run: go build ./...
+      - name: test
+        run: go test -count=1 -shuffle=on ./...
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: test with coverage across every package
+        run: go test -count=1 -race -coverpkg=./... -coverprofile=coverage.out ./...
+      - name: at least 90 percent
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          echo "total coverage $total%"
+          awk -v t="$total" 'BEGIN { exit !(t >= 90) }'
+
+  examples:
+    name: examples through the command line
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: build
+        run: go build -o howellworks ./cmd/howellworks
+      - name: club night
+        run: |
+          ./howellworks movement --mitchell 5 --boards 3 --cards all > /dev/null
+          ./howellworks session --mitchell 5 --boards 3 --names examples/club-night/names.txt \
+            --event "Wetherby Tuesday pairs" --travellers --frequencies examples/club-night/travellers.txt
+          ./howellworks session --mitchell 5 --boards 3 --imps butler examples/club-night/travellers.txt
+          ./howellworks session --mitchell 5 --boards 3 --format html \
+            --pbn examples/club-night/boards.pbn examples/club-night/travellers.txt > results.html
+          ./howellworks show --board 1 examples/club-night/boards.pbn
+          ./howellworks eval --pbn examples/club-night/boards.pbn > /dev/null
+      - name: teams
+        run: |
+          ./howellworks match --home Harrogate --away Ripon examples/teams/match.txt
+          ./howellworks swiss examples/teams/swiss.txt
+          ./howellworks vp --boards 16 25
+      - name: dealing and double dummy
+        run: |
+          ./howellworks deal --seed 1 --boards 1-4 --spec examples/dealing/1nt-transfer.txt > practice.pbn
+          ./howellworks ending --strain NT --leader S "N:AQ.2.. 76.5.. 54.4.. K3.3.."
+          ./howellworks score 4SX E -2 --board 2
+          ./howellworks imps 450
