@@ -154,6 +154,9 @@ func Read(r io.Reader) ([]Game, error) {
 		if cur == nil {
 			cur = &Game{}
 		}
+		if first := cur.find(tag.Name); first != nil {
+			return nil, &SyntaxError{Line: lineNo, Col: 2, Msg: fmt.Sprintf("tag %s given again, first on line %d", tag.Name, first.Line)}
+		}
 		cur.Tags = append(cur.Tags, tag)
 	}
 	if err := sc.Err(); err != nil {

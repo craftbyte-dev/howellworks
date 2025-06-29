@@ -113,6 +113,7 @@ func TestSyntaxErrorsSayWhere(t *testing.T) {
 		"loose text":                          "1:1: text before the first tag",
 		"[Event \"#\"]":                       "1:1: Event repeats a value no earlier game gave",
 		"[Board \"1\"]\n{ never closed\n":     "2:1: commentary never closed",
+		"[Board \"1\"]\n[Board \"2\"]":        "2:2: tag Board given again, first on line 1",
 	}
 	for in, want := range cases {
 		_, err := pbn.Read(strings.NewReader(in))
