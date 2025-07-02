@@ -51,7 +51,8 @@ howellworks needs Go 1.23 or later and nothing else.
     howellworks imps 170 620
     howellworks vp --boards 16 25
 
-`howellworks help COMMAND` lists a command's options. Commands exit with 0 when all is
+`howellworks help COMMAND` lists a command's options and `howellworks help files`
+describes every file it reads. Commands exit with 0 when all is
 well, 1 when an input cannot be read, 2 for a command line that cannot be run and 3 when
 they found something to look at, such as a traveller the movement does not expect.
 

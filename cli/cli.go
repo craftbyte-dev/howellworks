@@ -93,13 +93,18 @@ func overview() string {
 	for _, n := range names {
 		fmt.Fprintf(&b, "  %-10s %s\n", n, commands[n].summary)
 	}
-	b.WriteString("\nhowellworks help COMMAND shows a command's options.\n")
+	b.WriteString("\nhowellworks help COMMAND shows a command's options, and howellworks help files\n")
+	b.WriteString("describes every file it reads.\n")
 	return b.String()
 }
 
 func help(e env, words []string) int {
 	if len(words) == 0 {
 		fmt.Fprint(e.stdout, overview())
+		return OK
+	}
+	if words[0] == "files" {
+		fmt.Fprint(e.stdout, fileGuide)
 		return OK
 	}
 	c, ok := commands[words[0]]
