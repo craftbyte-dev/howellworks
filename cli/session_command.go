@@ -17,7 +17,7 @@ func init() {
 		summary: "score a session's travellers by matchpoints or IMPs",
 		usage: "howellworks session (--mitchell TABLES | --howell PAIRS) [movement options]\n" +
 			"       [--imps butler|cross] [--format text|csv|json|html] [--pbn FILE] [--names FILE] [--event NAME]\n" +
-			"       [--overall] [--travellers] [--frequencies] [--card PAIR] TRAVELLERS",
+			"       [--overall] [--travellers] [--frequencies] [--card PAIR] [--corrections FILE] TRAVELLERS",
 		run: sessionCommand,
 	})
 }
@@ -48,7 +48,7 @@ func readNames(e env, path string) (map[movement.Pair]string, error) {
 }
 
 func sessionCommand(e env, argv []string) error {
-	valued := append([]string{"imps", "format", "names", "event", "pbn", "card"}, movementOptions...)
+	valued := append([]string{"imps", "format", "names", "event", "pbn", "card", "corrections"}, movementOptions...)
 	a, err := parseArgs(argv, valued, []string{"overall", "travellers", "frequencies"})
 	if err != nil {
 		return usagef("%v", err)
@@ -89,6 +89,23 @@ func sessionCommand(e env, argv []string) error {
 	results, err := travel.Read(bytes.NewReader(data), mitchell)
 	if err != nil {
 		return fmt.Errorf("%s: %v", a.words[0], err)
+	}
+	if path := a.value("corrections", ""); path != "" {
+		text, err := readInput(e, path)
+		if err != nil {
+			return err
+		}
+		fixes, err := travel.Read(bytes.NewReader(text), mitchell)
+		if err != nil {
+			return fmt.Errorf("%s: %v", path, err)
+		}
+		var changes []travel.Change
+		if results, changes, err = travel.Correct(results, fixes); err != nil {
+			return fmt.Errorf("%s: %v", path, err)
+		}
+		for _, c := range changes {
+			fmt.Fprintf(e.stderr, "corrected: %s\n", c)
+		}
 	}
 	problems := travel.Lint(results, m)
 	for _, p := range problems {

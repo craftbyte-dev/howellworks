@@ -165,3 +165,26 @@ func TestSessionFrequencies(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestSessionWithCorrections(t *testing.T) {
+	fixes := filepath.Join(t.TempDir(), "rulings.txt")
+	os.WriteFile(fixes, []byte("# director's rulings\n1 3 2 4S N - =\n"), 0o644)
+	r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--corrections", fixes, "--travellers", "-")
+	if r.code != cli.OK || r.err != "corrected: board 1, 3NS against 2EW: 4S by N +1 now 4S by N =\n" {
+		t.Errorf("%+v", r)
+	}
+	if !strings.Contains(r.out, "3NS  2EW  4S        N         =            420") {
+		t.Errorf("%s", r.out)
+	}
+	os.WriteFile(fixes, []byte("1 2 2 pass\n"), 0o644)
+	if r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--corrections", fixes, "-"); r.code != cli.Failed || !strings.Contains(r.err, "no result for board 1, 2NS against 2EW") {
+		t.Errorf("%+v", r)
+	}
+	os.WriteFile(fixes, []byte("1 2 x pass\n"), 0o644)
+	if r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--corrections", fixes, "-"); r.code != cli.Failed || !strings.Contains(r.err, "line 1") {
+		t.Errorf("%+v", r)
+	}
+	if r := run(threeTables, "session", "--mitchell", "3", "--boards", "1", "--corrections", "/no/such", "-"); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+}
