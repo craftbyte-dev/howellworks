@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/howellworks/cli"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 type result struct {
@@ -19,7 +20,7 @@ func run(stdin string, argv ...string) result {
 }
 
 func TestVersionAndHelp(t *testing.T) {
-	if r := run("", "--version"); r.code != cli.OK || r.out != "howellworks "+cli.Version+"\n" {
+	if r := run("", "--version"); r.code != cli.OK || r.out != version.Generator+"\n" || cli.Version != version.Number {
 		t.Errorf("%+v", r)
 	}
 	r := run("", "help")

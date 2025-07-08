@@ -7,6 +7,7 @@ import (
 	"github.com/craftbyte-dev/howellworks/bridge"
 	"github.com/craftbyte-dev/howellworks/movement"
 	"github.com/craftbyte-dev/howellworks/score"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 var page = template.Must(template.New("page").Parse(`<!doctype html>
@@ -35,7 +36,8 @@ td.n { text-align: right; font-variant-numeric: tabular-nums; }
 <tr><th>NS</th><th>EW</th><th>Contract</th><th>By</th><th>Result</th><th>Score</th><th>NS MPs</th><th>EW MPs</th></tr>
 {{range .Rows}}<tr><td>{{.NS}}</td><td>{{.EW}}</td><td>{{.Contract}}</td><td>{{.By}}</td><td>{{.Result}}</td><td class="n">{{.Score}}</td><td class="n">{{.NSMP}}</td><td class="n">{{.EWMP}}</td></tr>
 {{end}}</table>
-{{end}}</body>
+{{end}}<footer>Scored by {{.Generator}}</footer>
+</body>
 </html>
 `))
 
@@ -55,9 +57,10 @@ type htmlBoard struct {
 }
 
 type htmlPage struct {
-	Title  string
-	Fields []htmlField
-	Boards []htmlBoard
+	Title     string
+	Generator string
+	Fields    []htmlField
+	Boards    []htmlBoard
 }
 
 // SessionHTML writes a results sheet as a web page: the rankings of each field, then every
@@ -67,7 +70,7 @@ func SessionHTML(w io.Writer, title string, s score.Session, deals map[int]bridg
 	if title == "" {
 		title = "Results"
 	}
-	p := htmlPage{Title: title}
+	p := htmlPage{Title: title, Generator: version.Generator}
 	for _, l := range fieldOrder(s) {
 		f := htmlField{Name: FieldName(l)}
 		for _, st := range s.Fields[l] {

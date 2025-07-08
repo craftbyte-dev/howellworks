@@ -9,6 +9,7 @@ import (
 
 	"github.com/craftbyte-dev/howellworks/movement"
 	"github.com/craftbyte-dev/howellworks/score"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 func fieldOrder(s score.Session) []movement.Line {
@@ -86,14 +87,16 @@ type jsonBoard struct {
 }
 
 type jsonSession struct {
-	Event  string                    `json:"event,omitempty"`
-	Fields map[string][]jsonStanding `json:"fields"`
-	Boards []jsonBoard               `json:"boards"`
+	Generator string                    `json:"generator"`
+	Event     string                    `json:"event,omitempty"`
+	Fields    map[string][]jsonStanding `json:"fields"`
+	Boards    []jsonBoard               `json:"boards"`
 }
 
-// SessionJSON writes the whole session, standings and boards, as one JSON document.
+// SessionJSON writes the whole session, standings and boards, as one JSON document that
+// names the version that wrote it.
 func SessionJSON(w io.Writer, event string, s score.Session) error {
-	doc := jsonSession{Event: event, Fields: map[string][]jsonStanding{}, Boards: []jsonBoard{}}
+	doc := jsonSession{Generator: version.Generator, Event: event, Fields: map[string][]jsonStanding{}, Boards: []jsonBoard{}}
 	for _, l := range fieldOrder(s) {
 		for _, st := range s.Fields[l] {
 			doc.Fields[fieldKey(l)] = append(doc.Fields[fieldKey(l)], jsonStanding{

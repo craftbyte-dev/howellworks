@@ -12,6 +12,7 @@ import (
 	"github.com/craftbyte-dev/howellworks/deal"
 	"github.com/craftbyte-dev/howellworks/pbn"
 	"github.com/craftbyte-dev/howellworks/render"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 func init() {
@@ -109,7 +110,7 @@ func dealCommand(e env, argv []string) error {
 	for _, b := range boards {
 		g := pbn.FromBoard(b)
 		g.Set("Event", a.value("event", ""))
-		g.Set("Generator", "howellworks "+Version+" seed "+seedText)
+		g.Set("Generator", version.Generator+" seed "+seedText)
 		games = append(games, g)
 	}
 	var buf bytes.Buffer

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- Pairs at IMPs, by cross IMPs or against a Butler datum.
+- Arrow switches, so that a Mitchell can have one winner.
+- Personal score cards, frequency sheets and a results web page with the hands.
+- A director's corrections applied before scoring.
+- Teams matches, victory points on the WBF scale and the Swiss draw.
+- The double dummy table solved a strain to a processor, with a bound on its memory.
+- A tag given twice in a PBN game is refused.
+- help files describes every file read, and JSON and web output name the version.
+
 ## 0.1.0
 
 - Cards, hands, deals and boards, with dot notation and PBN deal strings.

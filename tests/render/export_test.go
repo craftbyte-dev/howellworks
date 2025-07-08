@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/howellworks/render"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 func TestStandingsCSV(t *testing.T) {
@@ -52,8 +53,9 @@ func TestSessionJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	var doc struct {
-		Event  string `json:"event"`
-		Fields map[string][]struct {
+		Generator string `json:"generator"`
+		Event     string `json:"event"`
+		Fields    map[string][]struct {
 			Rank    string  `json:"rank"`
 			Pair    string  `json:"pair"`
 			Percent float64 `json:"percent"`
@@ -68,6 +70,9 @@ func TestSessionJSON(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out.String()), &doc); err != nil {
 		t.Fatal(err)
+	}
+	if doc.Generator != version.Generator || !strings.HasPrefix(out.String(), "{\n  \"generator\": \"howellworks ") {
+		t.Errorf("generator %q", doc.Generator)
 	}
 	if doc.Event != "Tuesday pairs" || len(doc.Fields["NS"]) != 5 || doc.Fields["EW"][0].Pair != "3EW" {
 		t.Errorf("%+v", doc)

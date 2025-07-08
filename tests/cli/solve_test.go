@@ -8,6 +8,7 @@ import (
 
 	"github.com/craftbyte-dev/howellworks/cli"
 	"github.com/craftbyte-dev/howellworks/pbn"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 // One board where each hand holds a whole suit, which the solver settles at once, and one
@@ -77,6 +78,27 @@ func TestSolveWritesTheTablesBack(t *testing.T) {
 	}
 	if games[0].Get("OptimumScore") != "NS 1510" || games[1].Get("ParContract") != "" {
 		t.Errorf("%q %q", games[0].Get("OptimumScore"), games[1].Get("ParContract"))
+	}
+}
+
+func TestSolveKeepsTheDealersName(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "records.pbn")
+	dealt := run("", "deal", "--seed", "5", "--boards", "1").out
+	// Each hand one suit is solved at once; keep the Generator the deal command wrote.
+	dealt = strings.Replace(dealt, dealt[strings.Index(dealt, "[Deal "):strings.Index(dealt, "[Scoring ")],
+		"[Deal \"N:AKQJT98765432... .AKQJT98765432.. ..AKQJT98765432. ...AKQJT98765432\"]\n", 1)
+	if r := run(dealt, "solve", "--write", out, "-"); r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	data, _ := os.ReadFile(out)
+	if !strings.Contains(string(data), "[Generator \""+version.Generator+" seed 5\"]") {
+		t.Errorf("%s", data)
+	}
+	plain := filepath.Join(t.TempDir(), "plain.pbn")
+	run(solvable, "solve", "--board", "1", "--write", plain, "-")
+	data, _ = os.ReadFile(plain)
+	if !strings.Contains(string(data), "[Generator \""+version.Generator+"\"]") {
+		t.Errorf("%s", data)
 	}
 }
 

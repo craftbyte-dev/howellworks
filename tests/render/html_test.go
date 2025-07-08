@@ -26,6 +26,7 @@ func TestSessionHTML(t *testing.T) {
 		`<div class="hand">Board 7`,
 		"<td>4S</td><td>N</td><td>&#43;1</td><td class=\"n\">450</td>", // the template escapes a plus sign
 		"<td>A60/40</td>",
+		"<footer>Scored by howellworks ",
 		"<td>Pass</td><td></td><td></td><td class=\"n\">0</td>",
 	} {
 		if !strings.Contains(page, want) {

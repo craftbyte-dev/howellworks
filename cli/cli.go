@@ -8,10 +8,12 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 // Version is the release this build is.
-const Version = "0.1.0"
+const Version = version.Number
 
 // The exit codes every command uses.
 const (

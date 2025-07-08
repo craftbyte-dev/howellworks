@@ -10,6 +10,7 @@ import (
 	"github.com/craftbyte-dev/howellworks/par"
 	"github.com/craftbyte-dev/howellworks/pbn"
 	"github.com/craftbyte-dev/howellworks/render"
+	"github.com/craftbyte-dev/howellworks/version"
 )
 
 func init() {
@@ -61,6 +62,11 @@ func solveCommand(e env, argv []string) error {
 		}
 		p := par.Of(table, b.Vulnerability, b.Dealer)
 		games[i].SetTable(table, p)
+		if !games[i].Has("Generator") {
+			// A hand record names the program that added its tables, unless it already
+			// names the one that dealt it.
+			games[i].Set("Generator", version.Generator)
+		}
 		if shown > 0 {
 			fmt.Fprintln(e.stdout)
 		}
